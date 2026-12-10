@@ -28,9 +28,9 @@ Os dados são estes:
 | Estação | A201, Belém-PA (automática) |
 | Variável analisada | temperatura do ar, bulbo seco (°C) |
 | Amostragem | 1 valor por hora, horário em UTC no arquivo original |
-| Período usado | 01/01/2026 a 29/11/2026 (333 dias, horário local) |
+| Período usado | 01/01/2025 a 29/11/2025 (333 dias, horário local) |
 
-O período termina em 29/11: o arquivo de 2026 vai até 30/11 às 23h UTC (20h em Belém), então o dia 30/11 local está incompleto.
+O período termina em 29/11 porque a estação não registrou nada de 30/11 à 1h (horário de Belém) até o fim do ano: são 764 horas seguidas sem dado, dezembro inteiro. Interpolada, essa falha vira uma reta sem ciclo diário e reduz as amplitudes em cerca de 8,5 %. O zip de 2025 que o portal do INMET publica hoje traz o mesmo CSV, sem dezembro (conferido em 10/12/2026).
 
 As frequências estão em ciclos/dia, com `fs = 24` amostras/dia (1 c/d ≈ 11,57 µHz).
 
@@ -109,7 +109,7 @@ Uma linha por hora, 7.992 linhas.
 
 ### Silver: `dados/silver/inmet_A201_horario.parquet`
 
-Uma linha por hora do arquivo inteiro, 8.016 linhas, 17 colunas `float64`.
+Uma linha por hora do arquivo inteiro, 8.760 linhas, 17 colunas `float64`.
 
 | Coluna | Tipo | Descrição | Camada de origem |
 |---|---|---|---|
@@ -124,7 +124,7 @@ Uma linha por hora do arquivo inteiro, 8.016 linhas, 17 colunas `float64`.
 ├── projeto2_tema_f.ipynb      # notebook: pipeline (seção 0) + etapas 4.1 a 4.9
 ├── requirements.txt
 ├── dados/
-│   ├── bronze/                # CSV original do INMET (A201, 2026)
+│   ├── bronze/                # CSV original do INMET (A201, 2025)
 │   ├── silver/                # Parquet com todas as variáveis
 │   └── gold/                  # Parquet com a temperatura pronta para a FFT
 ├── figuras/                   # PNGs gerados pelo notebook (4.1b a 4.8)
@@ -141,7 +141,7 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Abra `projeto2_tema_f.ipynb` no VS Code ou no Jupyter, selecione o kernel do `.venv` e use Run All. O CSV de 2026 já vem em `dados/bronze/`, então não é preciso internet.
+Abra `projeto2_tema_f.ipynb` no VS Code ou no Jupyter, selecione o kernel do `.venv` e use Run All. O CSV de 2025 já vem em `dados/bronze/`, então não é preciso internet.
 
 A única variável de ambiente é opcional:
 
@@ -153,7 +153,7 @@ Os parâmetros que o professor pode pedir para mudar na apresentação ficam na 
 
 | Parâmetro | Padrão | Efeito |
 |---|---|---|
-| `ANO`, `PERIODO` | 2026, 01/01 a 29/11 | trecho analisado. Outro ano baixa o zip do INMET |
+| `ANO`, `PERIODO` | 2025, 01/01 a 29/11 | trecho analisado. Outro ano baixa o zip do INMET |
 | `DIAS_VAZAMENTO` | 30,5 | duração do trecho da 4.4a |
 | `JANELA` | `"hann"` | janela da 4.4 (`"hamming"`, `"blackman"`...) |
 | `DIAS_RESOLUCAO` | 60, 7, 1,5 | durações comparadas na 4.4b |
@@ -164,7 +164,7 @@ Os parâmetros que o professor pode pedir para mudar na apresentação ficam na 
 
 ## Resultados
 
-Valores com os parâmetros padrão (2026, 333 dias). Foram interpoladas 63 horas (0,79 %), e o maior buraco tem 12 h.
+Valores com os parâmetros padrão (2025, 333 dias). Dentro do período só 1 hora foi interpolada (0,01 %).
 
 ### Ciclos encontrados (4.3 e 4.9)
 
@@ -172,22 +172,22 @@ Com Δf = 0,0030 c/d:
 
 | Ciclo | Frequência (c/d) | Período | Amplitude (°C) |
 |---|---|---|---|
-| diário | 1,0000 ± 0,0015 | 24 h | 3,385 |
-| meio dia | 2,0000 ± 0,0015 | 12 h | 1,248 |
-| 3º harmônico | 3,0 | 8 h | 0,233 |
-| 4º harmônico | 4,0 | 6 h | 0,214 |
+| diário | 1,0000 ± 0,0015 | 24 h | 3,392 |
+| meio dia | 2,0000 ± 0,0015 | 12 h | 1,227 |
+| 3º harmônico | 3,0 | 8 h | 0,278 |
+| 4º harmônico | 4,0 | 6 h | 0,249 |
 
 ![Espectro de amplitude](figuras/4.3_espectro.png)
 
-A metade da amplitude térmica diária, (Tmáx − Tmín)/2, dá em média 4,27 °C, acima dos 3,385 °C do ciclo diário. A diferença existe porque a curva de um dia não é uma senoide pura, e parte da variação aparece nos harmônicos.
+A metade da amplitude térmica diária, (Tmáx − Tmín)/2, dá em média 4,22 °C, acima dos 3,392 °C do ciclo diário. A diferença existe porque a curva de um dia não é uma senoide pura, e parte da variação aparece nos harmônicos.
 
 ### Dois períodos (4.5)
 
-Em 1 c/d, a amplitude foi de 2,65 °C em março e 4,10 °C em outubro. Em 2 c/d, foi de 1,11 °C e 1,18 °C.
+Em 1 c/d, a amplitude foi de 2,56 °C em março e 3,97 °C em outubro. Em 2 c/d, foi de 1,16 °C e 1,30 °C.
 
 ### Aliasing (4.6)
 
-Com `x[::7]` (fs' ≈ 3,43 c/d), aparece um pico falso de 1,28 °C em 1,43 c/d, que é o alias de 2 c/d. Com `decimate`, esse pico cai para 0,07 °C.
+Com `x[::7]` (fs' ≈ 3,43 c/d), aparece um pico falso de 1,11 °C em 1,43 c/d, que é o alias de 2 c/d. Com `decimate`, esse pico cai para 0,12 °C.
 
 ### Filtro (4.7 e 4.8)
 
@@ -196,7 +196,7 @@ Com `x[::7]` (fs' ≈ 3,43 c/d), aparece um pico falso de 1,28 °C em 1,43 c/d, 
 | IIR Butterworth | 5 | 12 | 36 a 43 h (varia com f) | −0,97 dB | 36,9 dB |
 | FIR Kaiser | 74 | 75 | 37 h (constante) | −0,21 dB | 30,6 dB |
 
-As duas versões atendem aos requisitos. Com o Butterworth aplicado por `sosfiltfilt`, o ciclo diário cai de 3,385 °C para 0,003 °C (−60,5 dB), sem atraso. A versão causal (`sosfilt`) atrasa o sinal em 39 h.
+As duas versões atendem aos requisitos. Com o Butterworth aplicado por `sosfiltfilt`, o ciclo diário cai de 3,392 °C para 0,002 °C (−63,3 dB), sem atraso. A versão causal (`sosfilt`) atrasa o sinal em 40 h.
 
 ## Licença
 
